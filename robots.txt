@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/v1/
+Disallow: /stripe/
+
+Sitemap: https://win9-5.com/sitemap.xml

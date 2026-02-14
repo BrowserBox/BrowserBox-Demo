@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Windows 98½</title>
+    <link rel="icon" href="./internet_connection_wiz-0.png">
+
+    <!-- Preload drum cursor so it's instant when user clicks Start -->
+    <link rel="preload" href="./drum-cursor.gif" as="image">
+
+    <!-- Remaining asset preloads are deferred until user clicks Start (see app.js) -->
+    
+    <link rel="stylesheet" href="./splash.css"> <!-- Your new splash.css -->
+    <style>
+        @font-face {
+            font-family: 'MarlettCustom';
+            src: url('./marlett.woff') format('woff');
+            font-weight: normal;
+            font-style: normal;
+        }
+        :root {
+            --desktop-bg-color: #008080;
+            --theme-color-active-titlebar: #000080;
+            --theme-color-inactive-titlebar: #808080;
+            --desktop-icon-text-color: white;
+            --network-explorer-menu-bar-bg: #F0E68C; /* Example, ensure this is used or remove */
+        }
+        body {
+            background-color: var(--desktop-bg-color);
+            font-family: "MS Sans Serif", "Tahoma", Arial, sans-serif;
+            font-size: 12px;
+            margin: 0;
+            overflow: hidden;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        button { color: #000; }
+        textarea,
+        input[type="text"],
+        input[type="url"],
+        input[type="search"],
+        input[type="number"],
+        [contenteditable="true"] {
+            -webkit-user-select: text;
+            -moz-user-select: text;
+            -ms-user-select: text;
+            user-select: text;
+            -webkit-touch-callout: default;
+            touch-action: auto;
+        }
+        .desktop {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 30px;
+            padding: 10px;
+            background-size: cover;
+            background-position: center;
+            visibility: hidden; /* Initially hide the desktop */
+        }
+        .desktop:focus {
+            /* outline: 1px dashed rgba(255, 255, 255, 0.3); */
+        }
+        .desktop-icon {
+            width: 75px;
+            text-align: center;
+            color: var(--desktop-icon-text-color);
+            cursor: default;
+            padding: 5px;
+        }
+        .desktop-icon:focus {
+            outline: none;
+        }
+        .desktop-icon img {
+            width: 32px;
+            height: 32px;
+            display: block;
+            margin: 0 auto 5px auto;
+        }
+        .desktop-icon span {
+          display: inline-block;
+          max-width: 75px;
+          width: min-content; /* Or auto, or 100% depending on desired wrap */
+          border: 1px solid transparent; /* Base border for consistent layout */
+          padding: 1px 2px; /* Base padding */
+        }
+        .desktop-icon.selected span {
+            background-color: var(--theme-color-active-titlebar);
+            color: white; /* Ensure text is white on dark blue */
+            border: 1px dotted white;
+            /* padding is already set on base span */
+        }
+        .taskbar {
+            position: fixed; bottom: 0; left: 0; right: 0; height: 30px;
+            background-color: #c0c0c0; border-top: 2px solid #ffffff;
+            display: flex; align-items: center; padding: 0 4px; z-index: 10000;
+            visibility: hidden; /* Hidden until unlock */
+        }
+        .taskbar.visible { visibility: visible; }
+        .start-button {
+            background-color: #c0c0c0; border: 2px outset #dfdfdf; padding: 2px 10px;
+            margin-right: 1px; font-weight: bold; cursor: pointer; display: flex; align-items: center;
+        }
+        .start-button:active { border-style: inset; }
+        .start-button img { width: 16px; height: 16px; margin-right: 5px; }
+        .start-button:focus { outline: 1px dotted black; outline-offset: -2px; }
+        .taskbar-divider-handle {
+            flex: 0 0 auto;
+            width: 9px;
+            height: 19px;
+            margin: 0 2px 0 1px;
+            background-image:
+                linear-gradient(to right,
+                    #808080 0 1px,
+                    #ffffff 1px 2px,
+                    transparent 2px 4px,
+                    #808080 4px 5px,
+                    #ffffff 5px 6px,
+                    transparent 6px 9px);
+            background-repeat: no-repeat;
+            background-size: 9px 100%;
+            image-rendering: pixelated;
+        }
+        .taskbar-scroll-region {
+            display: flex;
+            align-items: center;
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        .quick-launch {
+            display: flex;
+            align-items: center;
+            gap: 1px;
+            margin-right: 3px;
+            padding-right: 3px;
+        }
+        .quick-launch-btn {
+            width: 23px;
+            height: 22px;
+            border: 1px outset #dfdfdf;
+            background: #c0c0c0;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .quick-launch-btn:active { border-style: inset; }
+        .quick-launch-btn img { width: 16px; height: 16px; }
+        .start-menu {
+            position: absolute; bottom: 30px; left: 0; background-color: #c0c0c0;
+            border: 2px outset #dfdfdf; box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
+            display: none; z-index: 9999; flex-direction: row; width: auto;
+        }
+        .start-menu:focus { outline: none; }
+        .start-menu-item {
+            padding: 5px 10px 5px 5px; cursor: pointer; position: relative;
+            display: flex; align-items: center;
+        }
+        .start-menu-item:hover { background-color: var(--theme-color-active-titlebar); color: white; }
+        .start-menu-item:focus { outline: none; }
+        .start-menu-icon { width: 22px; height: 22px; margin-right: 8px; vertical-align: middle; }
+        .start-menu-separator {
+            height: 1px; background-color: #808080; margin: 2px 0; border-bottom: 1px solid #ffffff;
+        }
+        .start-menu-item.disabled { color: #808080; cursor: default; }
+        .start-menu-item.disabled:hover { background-color: #c0c0c0; color: #808080; }
+        .start-menu-sidebar {
+            background: linear-gradient(0deg, var(--theme-color-active-titlebar) 80%, dodgerblue, var(--theme-color-active-titlebar));
+            color: white; padding: 0; writing-mode: vertical-lr; text-orientation: mixed;
+            transform: rotate(180deg); font-weight: bold; font-size: 18px;
+            align-items: center; justify-content: center; border-right: 2px outset #dfdfdf;
+            padding-inline-start: 1ex; /* Adjusted from 5ex for potentially better fit */
+        }
+        .start-menu-sidebar .and-half { font-weight: 100; opacity: 0.8; display: inline-block; transform:rotate(90deg); }
+        .start-menu-sidebar .class98 { font-weight: 100; opacity: 0.8; font-size: 19px; }
+        .start-menu-sidebar-text { white-space: nowrap; }
+        .start-menu-items-container {
+            background-color: #c0c0c0; padding: 2px; width: 180px; display: flex; flex-direction: column;
+        }
+        .taskbar-windows { display: flex; flex-grow: 1; margin: 0 5px; overflow: hidden; }
+        .taskbar-button {
+            background-color: #c0c0c0; border: 2px outset #dfdfdf; padding: 1px 5px;
+            margin-right: 3px; font-size: 11px; white-space: nowrap; overflow: hidden;
+            text-overflow: ellipsis; max-width: 150px; cursor: pointer; display: flex;
+            align-items: center; height: 22px; box-sizing: border-box;
+        }
+        .taskbar-button:focus { outline: 1px dotted black; outline-offset: -2px; }
+        .taskbar-button.active { border-style: inset; font-weight: bold; }
+        .taskbar-button img { width: 16px; height: 16px; margin-right: 4px; vertical-align: middle; }
+        .taskbar-button.minimized { opacity: 0.9; }
+        .system-tray {
+            display: flex; align-items: center; margin-left: 1px;
+            border: 1px inset #808080; padding: 2px 3px; height: 22px; box-sizing: border-box;
+            gap: 2px;
+        }
+        .tray-icon {
+            width: 16px; height: 16px; cursor: pointer; opacity: 0.9;
+        }
+        .tray-icon:hover { opacity: 1; }
+        .tray-timer {
+            font-size: 10px; color: #000; margin: 0 2px;
+            font-family: "MS Sans Serif", Tahoma, sans-serif;
+            min-width: 36px; text-align: center;
+        }
+        .tray-timer.warning { color: #c00; font-weight: bold; }
+        .clock {
+            font-size: 11px; padding: 0 2px;
+            min-width: 40px; text-align: center; line-height: 16px;
+            letter-spacing: 0;
+        }
+        .tray-separator {
+            width: 1px; height: 16px; background: #808080; margin: 0 1px;
+        }
+        .window {
+            position: absolute; background-color: #c0c0c0; border: 2px outset #dfdfdf;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.5); min-width: 200px; min-height: 150px;
+            display: flex; flex-direction: column; outline: none;
+        }
+        .window:focus, .window:focus-visible { outline: none; }
+        .window-titlebar {
+            background-color: var(--theme-color-active-titlebar); color: white; padding: 3px 5px;
+            font-weight: bold; cursor: grab; display: flex; justify-content: space-between;
+            align-items: center; touch-action: none; height: 20px; box-sizing: border-box;
+        }
+        .window-titlebar:active { cursor: grabbing; }
+        .window-titlebar-icon { margin-right: 5px; vertical-align: middle; width: 16px; height: 16px; }
+        .window-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-grow: 1; }
+        .window.inactive .window-titlebar { background-color: var(--theme-color-inactive-titlebar); }
+        .window.inactive .window-titlebar-icon { opacity: 0.7; }
+        .window.inactive .window-title { color: #D3D3D3; }
+        .window-controls button {
+            background-color: #c0c0c0; border: 1px outset #dfdfdf; color: black;
+            font-family: "MarlettCustom", "Marlett", "Webdings", sans-serif; font-size: 10px;
+            width: 16px; height: 14px; line-height: 14px; padding: 0; margin-left: 2px; cursor: pointer;
+        }
+        .window-controls button:active { border-style: inset; }
+        .window-controls button:focus { outline: 1px dotted black; outline-offset: -1px; }
+        .window-controls { min-width: fit-content; }
+        .window-content {
+            padding: 0; background-color: #ffffff; flex: 1; min-height: 0; margin: 3px;
+            border: 1px inset #808080; overflow: auto; display: flex; flex-direction: column;
+            outline: none;
+        }
+        .window-content:focus, .window-content:focus-visible { outline: none; }
+        /* Browser windows need overflow:hidden so iframe fills properly */
+        .window[data-app-id="internetBrowser"] .window-content,
+        .window[data-app-id="internetExplorer"] .window-content,
+        .window[data-app-id="netscapeNavigator"] .window-content {
+            overflow: hidden;
+        }
+        /* Wizard dialog: gray bg, no inset border, fill available space */
+        .window[data-app-id="internetConnectionWizard"] .window-content {
+            background: #d4d0c8; border: none; margin: 0; overflow: hidden;
+        }
+        .window[data-app-id="internetConnectionWizard"] { min-width: 150px; min-height: 100px; }
+        .window.maximized .window-titlebar { cursor: default; }
+        .win95-button {
+            background: #c0c0c0; border: none; padding: 2px 12px; min-width: 70px; cursor: pointer;
+            font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size: 11px;
+            box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px grey, inset 2px 2px #dfdfdf;
+        }
+        .win95-button:active { box-shadow: inset 1px 1px #0a0a0a, inset -1px -1px #fff, inset 2px 2px grey, inset -2px -2px #dfdfdf; padding: 2px 11px 0 13px; }
+        .win95-button:focus { outline: 1px dashed #000; outline-offset: -4px; }
+        .win95-button:disabled { color: #808080; cursor: default; }
+        .win95-button:disabled:active { box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px grey, inset 2px 2px #dfdfdf; padding: 2px 12px; }
+        .resize-handle { position: absolute; touch-action: none; pointer-events: auto; background: transparent; }
+        .resize-handle-n  { z-index: 1000000; top: -14px; left: 14px; right: 14px; height: 20px; cursor: ns-resize; }
+        .resize-handle-ne { z-index: 1000000; top: -14px; right: -14px; width: 20px; height: 20px; cursor: nesw-resize; }
+        .resize-handle-e  { z-index: 1000000; top: 14px; bottom: 14px; right: -14px; width: 20px; cursor: ew-resize; }
+        .resize-handle-se { z-index: 1000000; bottom: -14px; right: -14px; width: 20px; height: 20px; cursor: nwse-resize; }
+        .resize-handle-s  { z-index: 1000000; bottom: -14px; left: 14px; right: 14px; height: 20px; cursor: ns-resize; }
+        .resize-handle-sw { z-index: 1000000; bottom: -14px; left: -14px; width: 20px; height: 20px; cursor: nesw-resize; }
+        .resize-handle-w  { z-index: 1000000; top: 14px; bottom: 14px; left: -14px; width: 20px; cursor: ew-resize; }
+        .resize-handle-nw { z-index: 1000000; top: -14px; left: -14px; width: 20px; height: 20px; cursor: nwse-resize; }
+        .window.maximized .resize-handle { display: none; }
+        @media screen and (max-width: 600px) {
+          .resize-handle-n  { top: -32px; left: 32px; right: 32px; height: 40px; }
+          .resize-handle-ne { top: -32px; right: -32px; width: 40px; height: 40px; }
+          .resize-handle-e  { top: 32px; bottom: 32px; right: -32px; width: 40px; }
+          .resize-handle-se { bottom: -32px; right: -32px; width: 40px; height: 40px; }
+          .resize-handle-s  { bottom: -32px; left: 32px; right: 32px; height: 40px; }
+          .resize-handle-sw { bottom: -32px; left: -32px; width: 40px; height: 40px; }
+          .resize-handle-w  { top: 32px; bottom: 32px; left: -32px; width: 40px; }
+          .resize-handle-nw { top: -32px; left: -32px; width: 40px; height: 40px; }
+        }
+        @media screen and (max-width: 900px) {
+            .taskbar {
+                padding: 0 3px;
+                gap: 2px;
+            }
+            .taskbar-scroll-region {
+                overflow-x: auto;
+                overflow-y: hidden;
+                -webkit-overflow-scrolling: touch;
+                touch-action: pan-x;
+                scrollbar-width: none;
+                -ms-overflow-style: none;
+            }
+            .taskbar-scroll-region::-webkit-scrollbar {
+                display: none;
+            }
+            .quick-launch {
+                flex: 0 0 auto;
+                margin-right: 1px;
+                padding-right: 1px;
+            }
+            .taskbar-windows {
+                flex: 0 0 auto;
+                min-width: max-content;
+                overflow: visible;
+                margin: 0;
+                padding-right: 6px;
+            }
+            .taskbar-button {
+                max-width: 120px;
+            }
+        }
+        .no-select { user-select: none; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; }
+        .marquee-select-box {
+            position: absolute; border: 1px dotted white; mix-blend-mode: difference;
+            z-index: 1000; pointer-events: none;
+        }
+        .desktop-icon.dragging { opacity: 0.7; }
+        .desktop-icon.drop-target img { /* Example style for drop target (Recycle Bin) */
+            /* You might use a filter or a different ::after pseudo-element for this */
+            /* filter: drop-shadow(0 0 5px blue); */
+        }
+        input[type="radio"]:checked {
+          accent-color: black;
+          filter: invert(1.0);
+        }
+        /* Lock Screen Styles */
+        #lock-screen {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(180deg, #000040 0%, #000080 50%, #0000a0 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000; /* Above splash - user clicks first */
+            transition: opacity 0.5s ease-out;
+        }
+        #lock-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .lock-screen-content {
+            text-align: center;
+            color: white;
+        }
+        .lock-screen-logo {
+            width: 120px;
+            height: 140px;
+            margin-bottom: 20px;
+        }
+        .lock-screen-title {
+            font-family: 'MS Sans Serif', Tahoma, sans-serif;
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 8px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        .unlock-button {
+            background: linear-gradient(180deg, #c0c0c0 0%, #a0a0a0 100%);
+            border: 2px outset #dfdfdf;
+            padding: 12px 32px;
+            margin-top: 22px;
+            font-size: 16px;
+            font-family: 'MS Sans Serif', Tahoma, sans-serif;
+            font-weight: bold;
+            cursor: pointer;
+            color: #000;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .unlock-button:hover {
+            background: linear-gradient(180deg, #d0d0d0 0%, #b0b0b0 100%);
+        }
+        .unlock-button:active {
+            border-style: inset;
+        }
+        .unlock-icon {
+            font-size: 14px;
+        }
+        .lock-screen-footer {
+            margin-top: 60px;
+            font-size: 11px;
+            opacity: 0.6;
+        }
+    </style>
+    <link rel="stylesheet" href="./desktop-icons.css">
+    <link rel="stylesheet" href="./desktop-context-menu.css">
+    <link rel="stylesheet" href="./browser.css">
+
+
+</head>
+<body>
+    <!-- LOCK SCREEN - requires user interaction to start -->
+    <div id="lock-screen">
+        <div class="lock-screen-content">
+            <svg class="lock-screen-logo" viewBox="14 0 72 108" xmlns="http://www.w3.org/2000/svg">
+              <title>DOSAYGO</title>
+              <path d="M50,98 L50,68 M24.02,53 L50,68 L75.98,53" stroke="#FF0000" stroke-width="10" fill="none" stroke-linecap="butt" stroke-linejoin="miter"/>
+              <circle cx="50" cy="24" r="15" fill="none" stroke="#9400D3" stroke-width="8"/>
+            </svg>
+            <div class="lock-screen-title">Windows 98½</div>
+            <button id="unlock-button" class="unlock-button">
+                <span class="unlock-icon"><svg width="8" height="10" viewBox="0 0 8 10" fill="currentColor"><path d="M0 0l8 5-8 5z"/></svg></span>
+                Click to Start
+            </button>
+            <div class="lock-screen-footer">© 2026 DOSAYGO Corporation</div>
+        </div>
+    </div>
+    <script>
+        // Register click immediately so the button always responds.
+        // Sets a global flag that app.js checks when init completes.
+        (function() {
+            var btn = document.getElementById('unlock-button');
+            if (!btn) return;
+            window.__unlockClicked = false;
+            window.__unlockResolve = null;
+            window.__unlockPromise = new Promise(function(resolve) {
+                window.__unlockResolve = resolve;
+            });
+            btn.addEventListener('click', function handler() {
+                btn.removeEventListener('click', handler);
+                window.__unlockClicked = true;
+                // Lock button dimensions before swapping content to prevent relayout
+                var rect = btn.getBoundingClientRect();
+                btn.style.width = rect.width + 'px';
+                btn.style.height = rect.height + 'px';
+                btn.style.overflow = 'hidden';
+                // Swap to drum cursor busy state
+                btn.disabled = true;
+                btn.innerHTML = 'Loading\u2026 <img src="./drum-cursor.gif" width="32" height="32" alt="" style="vertical-align:middle;image-rendering:pixelated">';
+                btn.style.cursor = 'wait';
+                if (window.__unlockResolve) window.__unlockResolve();
+            });
+        })();
+    </script>
+
+    <!-- SPLASH SCREEN HTML -->
+    <div id="splash-screen-8bit">
+        <div class="splash-logo-container-8bit">
+            <svg class="dosaygo-logo-svg-8bit" viewBox="14 0 72 108" xmlns="http://www.w3.org/2000/svg">
+              <title>DOSAYGO Logo</title>
+              <desc>8-bit style: Symmetrical 120-degree tri-axial Y shape (Red) with a Violet outlined circle.</desc>
+              <path class="dosaygo-y-path" d="M50,98 L50,68 M24.02,53 L50,68 L75.98,53" stroke="#FF0000" stroke-width="10" fill="none" stroke-linecap="butt" stroke-linejoin="miter"/>
+              <circle class="dosaygo-circle-shape" cx="50" cy="24" r="15" fill="none" stroke="#9400D3" stroke-width="8"/>
+            </svg>
+        </div>
+        <div class="splash-progress-bar-8bit-container">
+            <div id="splash-progress-8bit-fill" class="splash-progress-8bit-fill"></div>
+        </div>
+        <div class="splash-status-text-8bit">LOADING</div>
+    </div>
+    <div id="debug-controls" style="display:none;">
+        <label for="debug-splash-slider">Splash Progress:</label>
+        <input type="range" id="debug-splash-slider" min="1" max="100" value="1" step="1">
+        <span id="debug-progress-value">1</span>%
+    </div>
+    <!-- END SPLASH SCREEN HTML -->
+
+    <!-- MAIN APP DESKTOP STRUCTURE -->
+    <div class="desktop" id="desktop" tabindex="0"></div>
+    <div class="start-menu" id="startMenu" tabindex="-1">
+        <div class="start-menu-sidebar"><span class="start-menu-sidebar-text">Windows<span class="class98">98</span><span class="and-half">½</span></span></div>
+        <div class="start-menu-items-container">
+            <div class="start-menu-item" data-app-id="networkExplorer"><img src="./network_normal_two_pcs-0.png" class="start-menu-icon" alt=""> Network Neighborhood</div>
+            <div class="start-menu-item" data-app-id="notepad"><img src="./notepad-0.png" class="start-menu-icon" alt=""> Notepad</div>
+            <div class="start-menu-item" data-app-id="calculator"><img src="./calculator-0.png" class="start-menu-icon" alt=""> Calculator</div>
+            <div class="start-menu-item" data-app-id="internetBrowser"><img src="./search_web-0.png" class="start-menu-icon" alt=""> Internet Browser</div>
+            <div class="start-menu-item" data-app-id="internetExplorer"><img src="./msie2-0.png" class="start-menu-icon" alt=""> Internet Explorer</div>
+            <div class="start-menu-item" data-app-id="netscapeNavigator"><img src="./n2-2.png" class="start-menu-icon" alt=""> Netscape Navigator</div>
+            <div class="start-menu-separator"></div>
+            <div class="start-menu-item disabled"><img src="./settings_gear-0.png" class="start-menu-icon" alt=""> Settings</div>
+            <div class="start-menu-item" data-app-id="helpCenter"><img src="./help_book_cool-0.png" class="start-menu-icon" alt=""> Help</div>
+            <div class="start-menu-separator"></div>
+            <div class="start-menu-item" id="shutdownButtonTrigger"><img src="./shut_down_normal-0.png" class="start-menu-icon" alt=""> Shut Down...</div>
+        </div>
+    </div>
+    <div class="taskbar">
+        <button class="start-button" id="startButton" tabindex="0" title="Click here to begin."><img src="./windows-0.png" alt="Start">Start</button>
+        <div class="taskbar-scroll-region" id="taskbarScrollRegion">
+            <div class="taskbar-divider-handle quick-launch-handle" aria-hidden="true"></div>
+            <div class="quick-launch" id="quickLaunch" title="Quick Launch">
+                <button class="quick-launch-btn" data-app-id="netscapeNavigator" title="Netscape Navigator">
+                    <img src="./n2-2.png" alt="">
+                </button>
+                <button class="quick-launch-btn" data-app-id="internetBrowser" title="Internet Browser">
+                    <img src="./search_web-0.png" alt="">
+                </button>
+                <button class="quick-launch-btn" data-action="showDesktop" title="Show Desktop">
+                    <img src="./desktop_old-4.png" alt="">
+                </button>
+            </div>
+            <div class="taskbar-windows" id="taskbarWindows"></div>
+        </div>
+        <div class="taskbar-divider-handle tray-left-handle" aria-hidden="true"></div>
+        <div class="system-tray" id="systemTray" title="System Tray">
+            <img src="./application_hourglass-1.png" alt="Session Timer" class="tray-icon" id="trayTimerIcon" title="Session time remaining" style="display:none">
+            <span class="tray-timer" id="trayTimer" title="Session time remaining" style="display:none">--:--</span>
+            <img src="./loudspeaker_rays-1.png" alt="Volume" class="tray-icon" id="trayVolumeIcon" title="Click to toggle sound">
+            <div class="clock" id="clock" title=""></div>
+        </div>
+    </div>
+    <template id="windowTemplate">
+        <div class="window" tabindex="-1">
+            <div class="window-titlebar">
+                <img class="window-titlebar-icon" src="" alt="" width="16" height="16">
+                <span class="window-title">Window</span>
+                <div class="window-controls">
+                    <button class="window-minimize-btn" title="Minimize" tabindex="-1">0</button>
+                    <button class="window-maximize-btn" title="Maximize" tabindex="-1">1</button>
+                    <button class="window-close-btn" title="Close" tabindex="-1">r</button>
+                </div>
+            </div>
+            <div class="window-content"></div>
+            <div class="resize-handle resize-handle-n"></div><div class="resize-handle resize-handle-ne"></div><div class="resize-handle resize-handle-e"></div>
+            <div class="resize-handle resize-handle-se"></div><div class="resize-handle resize-handle-s"></div><div class="resize-handle resize-handle-sw"></div>
+            <div class="resize-handle resize-handle-w"></div><div class="resize-handle resize-handle-nw"></div>
+        </div>
+    </template>
+    <!-- END MAIN APP DESKTOP STRUCTURE -->
+
+    <!-- Splash Screen Script (adapted from your splash.html) -->
+    <script>
+        (function() {
+            const progressBarFill8bit = document.getElementById('splash-progress-8bit-fill');
+            const statusText8bit = document.querySelector('.splash-status-text-8bit');
+            const splashScreenElement = document.getElementById('splash-screen-8bit');
+            const SPLASH_STATE_LOADING = "LOADING";
+            const SPLASH_STATE_READY = "READY";
+            let splashState = SPLASH_STATE_LOADING;
+            let currentProgress8bit = 1;
+            let isCompleting = false;
+
+            function _wait(ms) {
+                return new Promise((resolve) => setTimeout(resolve, ms));
+            }
+
+            function _updateProgressBar(percentage) {
+                const safePercentage = Math.min(100, Math.max(1, Number(percentage) || 1));
+                currentProgress8bit = Math.max(currentProgress8bit, safePercentage);
+                if (progressBarFill8bit) progressBarFill8bit.style.width = currentProgress8bit.toFixed(2) + '%';
+                const debugValueDisplay = document.getElementById('debug-progress-value');
+                if (debugValueDisplay) debugValueDisplay.textContent = Math.round(currentProgress8bit);
+            }
+            function _setSplashState(nextState) {
+                if (!statusText8bit) return;
+                if (nextState === splashState) return;
+                if (splashState === SPLASH_STATE_READY && nextState !== SPLASH_STATE_READY) return;
+                splashState = nextState;
+                if (splashState === SPLASH_STATE_READY) {
+                    statusText8bit.textContent = SPLASH_STATE_READY;
+                    statusText8bit.style.animation = 'none';
+                    statusText8bit.style.visibility = 'visible';
+                    return;
+                }
+                statusText8bit.textContent = SPLASH_STATE_LOADING;
+                statusText8bit.style.animation = 'blink-text 1.2s infinite steps(1, end)';
+            }
+            function _executeHideSplashAnimation() {
+                return new Promise((resolve) => {
+                    if (!splashScreenElement) {
+                        resolve();
+                        return;
+                    }
+                    splashScreenElement.style.opacity = '0';
+                    setTimeout(() => {
+                        splashScreenElement.style.display = 'none';
+                        const desktopEl = document.getElementById('desktop');
+                        if(desktopEl) desktopEl.style.visibility = 'visible';
+                        resolve();
+                    }, 200);
+                });
+            }
+            function _raceToReady(durationMs) {
+                const safeDurationMs = Math.max(180, Number(durationMs) || 700);
+                const raceStart = Math.min(99, Math.max(1, currentProgress8bit));
+                if (raceStart >= 100) {
+                    _updateProgressBar(100);
+                    return Promise.resolve();
+                }
+                return new Promise((resolve) => {
+                    const startTime = performance.now();
+                    function animate(now) {
+                        const elapsed = now - startTime;
+                        const t = Math.min(1, elapsed / safeDurationMs);
+                        // "Hockey stick" growth: mostly flat, then accelerates hard into 100.
+                        const eased = t === 1 ? 1 : Math.pow(t, 3.8);
+                        const next = raceStart + ((100 - raceStart) * eased);
+                        _updateProgressBar(next);
+                        if (t < 1) {
+                            requestAnimationFrame(animate);
+                            return;
+                        }
+                        _updateProgressBar(100);
+                        resolve();
+                    }
+                    requestAnimationFrame(animate);
+                });
+            }
+            window.SPLASH_API = {
+                setProgress: function(percentage) {
+                    if (isCompleting) return;
+                    const safePercentage = Math.min(99, Math.max(1, Number(percentage) || 1));
+                    _updateProgressBar(safePercentage);
+                    _setSplashState(SPLASH_STATE_LOADING);
+                },
+                completeAndHide: async function(options = {}) {
+                    if (isCompleting) return;
+                    isCompleting = true;
+                    try {
+                        const minVisibleMs = Math.max(0, Number(options.minVisibleMs) || 0);
+                        const raceDurationMs = Math.max(120, Number(options.raceDurationMs) || 650);
+                        if (minVisibleMs > 0) {
+                            await _wait(minVisibleMs);
+                        }
+                        _setSplashState(SPLASH_STATE_LOADING);
+                        if (progressBarFill8bit) {
+                            progressBarFill8bit.style.backgroundImage = 'none';
+                            progressBarFill8bit.style.backgroundColor = '#ffffff';
+                        }
+                        await _raceToReady(raceDurationMs);
+                        _setSplashState(SPLASH_STATE_READY);
+                        await _wait(320);
+                        await _executeHideSplashAnimation();
+                    } finally {
+                        isCompleting = false;
+                    }
+                },
+                showDebugControls: function() {
+                    const debugControls = document.getElementById('debug-controls');
+                    if (debugControls) debugControls.style.display = 'block';
+                }
+            };
+            const debugSlider = document.getElementById('debug-splash-slider');
+            if (debugSlider) {
+                debugSlider.addEventListener('input', function() {
+                    const value = parseInt(this.value, 10);
+                    if (value >= 100) window.SPLASH_API.completeAndHide();
+                    else window.SPLASH_API.setProgress(value);
+                });
+            }
+            _updateProgressBar(1);
+            _setSplashState(SPLASH_STATE_LOADING);
+        })();
+    </script>
+
+    <!-- Main App Scripts (defer ensures they run after HTML is parsed and in order) -->
+    <script type="module" src="./app.js" defer></script>
+    <script src="./icon-selection-effect.js" defer></script>
+    <script src="./snap-to-grid.js" defer></script>
+    <script src="./desktop-icons.js" defer></script>
+    <script src="./desktop-items.js" defer></script>
+    <script src="./desktop-context-menu.js" defer></script>
+</body>
+</html>

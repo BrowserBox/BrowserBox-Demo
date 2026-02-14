@@ -1,0 +1,143 @@
+/* desktop-icons.css */
+
+.desktop.dragging-icon {
+    /* user-select: none; */ /* Already handled by .no-select in your main CSS */
+}
+
+.desktop-icon.is-positioned {
+    /* Styles applied by JS:
+    position: absolute;
+    margin: 0;
+    */
+}
+
+/* --- NEW FOR MARQUEE --- */
+.marquee-select-box {
+    position: absolute;
+    border: 1px dotted white; /* var(--theme-color-active-titlebar); */
+    mix-blend-mode: difference;
+    /* background-color: rgba(0, 0, 128, 0.2); /* Consider a variable if theme changes drastically */
+    z-index: 1000;
+    pointer-events: none; /* Crucial: allows events to pass through to icons underneath */
+}
+
+/* Ensure desktop icons have a base z-index if they are positioned.
+   This helps with layering relative to the marquee. */
+.desktop-icon {
+    position: relative; /* Needed for z-index to apply on static elements if not already absolute */
+    z-index: 1;
+}
+
+.desktop-icon.renaming span {
+    display: none;
+}
+
+.desktop-icon-rename-input {
+    display: block;
+    width: 71px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    border: 2px inset #808080;
+    background: #ffffff;
+    color: #000000;
+    font-family: "MS Sans Serif", "Tahoma", Arial, sans-serif;
+    font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
+    padding: 1px 2px;
+}
+
+.desktop-icon.folder-drop-target {
+    background: transparent;
+}
+
+.desktop-icon.folder-drop-target span {
+    background: #000080;
+    color: #ffffff;
+}
+
+.desktop-slice-canvas {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 6px;
+    padding: 8px;
+    box-sizing: border-box;
+    overflow: auto;
+}
+
+.desktop-slice-canvas-positioned {
+    display: block;
+    position: relative;
+    padding: 0;
+}
+
+.desktop-slice-canvas-spacer {
+    pointer-events: none;
+}
+
+.desktop-slice-empty-message {
+    width: 100%;
+    padding: 12px 8px;
+    color: #555555;
+    font-size: 11px;
+    box-sizing: border-box;
+}
+
+.desktop-slice-icon {
+    width: 75px;
+    text-align: center;
+    color: #000000;
+    cursor: default;
+    user-select: none;
+    padding: 4px;
+    box-sizing: border-box;
+}
+
+.desktop-slice-icon img {
+    width: 32px;
+    height: 32px;
+    display: block;
+    margin: 0 auto 5px auto;
+}
+
+.desktop-slice-icon span {
+    display: inline-block;
+    max-width: 75px;
+    width: min-content;
+    border: 1px solid transparent;
+    padding: 1px 2px;
+    color: inherit;
+}
+
+.desktop-slice-icon.selected span {
+    background: #000080;
+    color: #ffffff;
+    border: 1px dotted #ffffff;
+}
+
+.desktop-slice-icon.dragging {
+    opacity: 0.45;
+}
+
+.desktop-slice-drag-ghost {
+    width: 75px;
+}
+
+.folder-viewer-list.folder-drop-target {
+    outline: none;
+    background: transparent !important;
+}
+
+.folder-viewer-item.folder-drop-target {
+    background: transparent;
+}
+
+.folder-viewer-item.folder-drop-target span {
+    background: #000080;
+    color: #ffffff;
+}
+
+.folder-viewer-item.dragging {
+    opacity: 0.5;
+}

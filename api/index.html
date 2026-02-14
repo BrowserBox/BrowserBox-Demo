@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BrowserBox API and Embedder Reference</title>
+  <meta name="description" content="Canonical BrowserBox reference: REST session APIs plus complete browserbox-webview attributes, events, methods, and diagnostics.">
+  <meta property="og:title" content="BrowserBox API and Embedder Reference">
+  <meta property="og:description" content="REST session APIs and full browserbox-webview embed reference, including methods, events, and transport behavior.">
+  <meta property="og:url" content="https://win9-5.com/api/">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="../internet_connection_wiz-0.png">
+  <link rel="stylesheet" href="../site.css">
+</head>
+<body>
+
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a href="/" class="logo"><span class="win">▦</span> BrowserBox</a>
+    <ul class="nav-links">
+      <li><a href="/demo">Demo</a></li>
+      <li><a href="/pricing/">Pricing</a></li>
+      <li><a href="/api/">API Docs</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="api-docs">
+  <section class="docs-intro">
+    <span class="docs-kicker">BrowserBox Platform Reference</span>
+    <h1>REST API and embed reference</h1>
+    <p>BrowserBox exposes two integration layers: REST endpoints for session lifecycle and the <code>&lt;browserbox-webview&gt;</code> element for in-session control. This page documents both using current method and event names from the canonical implementation.</p>
+
+    <div class="docs-grid">
+      <article class="doc-card">
+        <h3>Base endpoint</h3>
+        <p><code>https://win9-5.com</code></p>
+        <p>All REST endpoints return JSON.</p>
+      </article>
+      <article class="doc-card">
+        <h3>Authentication</h3>
+        <p>Send <code>Authorization: Bearer &lt;api_key&gt;</code> on protected endpoints.</p>
+      </article>
+      <article class="doc-card">
+        <h3>Embed contract</h3>
+        <p>Set <code>login-link</code> on <code>&lt;browserbox-webview&gt;</code> (not <code>src</code>).</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="docs-section">
+    <h2>Quickstart</h2>
+    <article class="info-card" style="margin-top:0.9rem;">
+      <ol class="info-list" style="margin-top:0;">
+        <li>Create a session with <code>POST /api/v1/sessions</code> and store <code>loginUrl</code>.</li>
+        <li>Render <code>&lt;browserbox-webview login-link="..."&gt;</code> in your application UI.</li>
+        <li>Await <code>whenReady()</code>, then use tab/navigation/automation methods.</li>
+      </ol>
+      <code class="code-inline">const session = await fetch('https://win9-5.com/api/v1/sessions', {
+  method: 'POST',
+  headers: {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({ minutes: 30 })
+}).then((r) => r.json());
+
+const bbx = document.querySelector('browserbox-webview');
+bbx.setAttribute('login-link', session.loginUrl);
+await bbx.whenReady();</code>
+    </article>
+  </section>
+
+  <section class="docs-section">
+    <h2>Authentication</h2>
+    <article class="info-card" style="margin-top:0.9rem;">
+      <p>Include your API key with each protected request:</p>
+      <code class="code-inline">curl -H "Authorization: Bearer bbx_your_api_key_here" \
+  https://win9-5.com/api/v1/balance</code>
+      <ul class="info-list">
+        <li>Keys are issued after minute-pack purchase.</li>
+        <li>Prefix: <code>bbx_</code>.</li>
+        <li>Support: <a href="mailto:api@browserbox.io">api@browserbox.io</a></li>
+      </ul>
+    </article>
+  </section>
+
+  <section class="docs-section">
+    <h2>REST Endpoints</h2>
+
+    <article class="endpoint" style="margin-top:1rem;">
+      <header class="endpoint-header">
+        <span class="method method-post">POST</span>
+        <span class="endpoint-path">/api/v1/sessions</span>
+      </header>
+      <div class="endpoint-body">
+        <p>Create an isolated browser session and deduct allocated minutes.</p>
+        <h4>Request body</h4>
+        <table class="param-table">
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>minutes</code></td><td>number</td><td>No</td><td>Defaults to 30, max 120.</td></tr>
+        </table>
+        <h4>Example</h4>
+        <code class="code-inline">curl -X POST https://win9-5.com/api/v1/sessions \
+  -H "Authorization: Bearer bbx_abc123..." \
+  -H "Content-Type: application/json" \
+  -d '{"minutes":30}'</code>
+        <h4>Response (201)</h4>
+        <code class="code-inline">{
+  "sessionId": "cc57975684b942fc...",
+  "loginUrl": "https://bbx-instance.run.app/login?token=...",
+  "region": "us-central1",
+  "serviceName": "bbx-abc123",
+  "minutes_allocated": 30,
+  "balance_minutes": 270,
+  "expires_at": 1770612214916
+}</code>
+      </div>
+    </article>
+
+    <article class="endpoint">
+      <header class="endpoint-header">
+        <span class="method method-get">GET</span>
+        <span class="endpoint-path">/api/v1/sessions/:id</span>
+      </header>
+      <div class="endpoint-body">
+        <p>Retrieve active-session state, remaining time, and account-scoped metadata.</p>
+        <h4>Example</h4>
+        <code class="code-inline">curl https://win9-5.com/api/v1/sessions/cc57975684b942fc... \
+  -H "Authorization: Bearer bbx_abc123..."</code>
+        <h4>Response (200)</h4>
+        <code class="code-inline">{
+  "sessionId": "cc57975684b942fc...",
+  "loginUrl": "https://bbx-instance.run.app/login?token=...",
+  "region": "us-central1",
+  "serviceName": "bbx-abc123",
+  "created_at": 1770611914916,
+  "expires_at": 1770612214916,
+  "remaining_ms": 297663,
+  "minutes_allocated": 30,
+  "minutes_elapsed": 2,
+  "deleted": false
+}</code>
+      </div>
+    </article>
+
+    <article class="endpoint">
+      <header class="endpoint-header">
+        <span class="method method-delete">DELETE</span>
+        <span class="endpoint-path">/api/v1/sessions/:id</span>
+      </header>
+      <div class="endpoint-body">
+        <p>End a session and return unused minutes to your account balance.</p>
+        <h4>Example</h4>
+        <code class="code-inline">curl -X DELETE https://win9-5.com/api/v1/sessions/cc57975684b942fc... \
+  -H "Authorization: Bearer bbx_abc123..."</code>
+        <h4>Response (200)</h4>
+        <code class="code-inline">{
+  "ok": true,
+  "minutes_used": 3,
+  "minutes_refunded": 27,
+  "balance_minutes": 297
+}</code>
+      </div>
+    </article>
+
+    <article class="endpoint">
+      <header class="endpoint-header">
+        <span class="method method-get">GET</span>
+        <span class="endpoint-path">/api/v1/balance</span>
+      </header>
+      <div class="endpoint-body">
+        <p>Return current minute balance and account metadata.</p>
+        <h4>Example</h4>
+        <code class="code-inline">curl https://win9-5.com/api/v1/balance \
+  -H "Authorization: Bearer bbx_abc123..."</code>
+      </div>
+    </article>
+
+    <article class="endpoint">
+      <header class="endpoint-header">
+        <span class="method method-get">GET</span>
+        <span class="endpoint-path">/api/v1/pricing</span>
+      </header>
+      <div class="endpoint-body">
+        <p>List minute packs and defaults. No authentication required.</p>
+        <h4>Example</h4>
+        <code class="code-inline">curl https://win9-5.com/api/v1/pricing</code>
+      </div>
+    </article>
+
+    <article class="endpoint">
+      <header class="endpoint-header">
+        <span class="method method-post">POST</span>
+        <span class="endpoint-path">/api/v1/checkout</span>
+      </header>
+      <div class="endpoint-body">
+        <p>Create a Stripe Checkout URL for minute-pack purchases. No API key required.</p>
+        <h4>Request body</h4>
+        <table class="param-table">
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>product</code></td><td>string</td><td>Yes</td><td><code>minutes_60</code>, <code>minutes_300</code>, <code>minutes_1000</code>, <code>subscription</code></td></tr>
+          <tr><td><code>email</code></td><td>string</td><td>No</td><td>Prefill customer email in checkout.</td></tr>
+        </table>
+        <h4>Example</h4>
+        <code class="code-inline">curl -X POST https://win9-5.com/api/v1/checkout \
+  -H "Content-Type: application/json" \
+  -d '{"product":"minutes_300","email":"you@example.com"}'</code>
+      </div>
+    </article>
+  </section>
+
+  <section class="docs-section">
+    <h2>Error Model</h2>
+    <article class="info-card" style="margin-top:0.9rem;">
+      <p>Errors return JSON with an <code>error</code> field and may include extra context keys.</p>
+      <code class="code-inline">{ "error": "Insufficient minutes", "balance_minutes": 0, "requested_minutes": 30 }</code>
+      <table class="param-table" style="margin-top:0.7rem;">
+        <tr><th>Status</th><th>Meaning</th></tr>
+        <tr><td><code>400</code></td><td>Missing or invalid parameters.</td></tr>
+        <tr><td><code>401</code></td><td>Missing or malformed auth header.</td></tr>
+        <tr><td><code>402</code></td><td>Insufficient minutes.</td></tr>
+        <tr><td><code>403</code></td><td>Invalid API key.</td></tr>
+        <tr><td><code>404</code></td><td>Session not found for that key.</td></tr>
+        <tr><td><code>503</code></td><td>Billing subsystem unavailable.</td></tr>
+      </table>
+    </article>
+  </section>
+
+  <section class="docs-section">
+    <h2>Embedding with <code>&lt;browserbox-webview&gt;</code></h2>
+    <article class="info-card" style="margin-top:0.9rem;">
+      <p>Load the canonical component script and set <code>login-link</code> to the <code>loginUrl</code> returned by <code>POST /api/v1/sessions</code>.</p>
+      <code class="code-inline">&lt;script src="https://win9-5.com/browserbox-webview.js" type="module"&gt;&lt;/script&gt;
+
+&lt;browserbox-webview
+  login-link="https://bbx-instance.run.app/login?token=..."
+  width="100%"
+  height="600"
+  request-timeout-ms="30000"
+&gt;&lt;/browserbox-webview&gt;
+
+&lt;script&gt;
+  const bbx = document.querySelector('browserbox-webview');
+  await bbx.whenReady();
+  await bbx.navigateTo('https://example.com');
+&lt;/script&gt;</code>
+    </article>
+
+    <article class="endpoint" style="margin-top:1rem;">
+      <header class="endpoint-header">
+        <span class="endpoint-path">Attributes</span>
+      </header>
+      <div class="endpoint-body">
+        <table class="param-table">
+          <tr><th>Attribute</th><th>Type</th><th>Default</th><th>Description</th></tr>
+          <tr><td><code>login-link</code></td><td>string</td><td>none</td><td>Required login URL with session token.</td></tr>
+          <tr><td><code>width</code></td><td>string/number</td><td><code>100%</code></td><td>Component width. Bare numbers are interpreted as px.</td></tr>
+          <tr><td><code>height</code></td><td>string/number</td><td><code>100%</code></td><td>Component height. Bare numbers are interpreted as px.</td></tr>
+          <tr><td><code>parent-origin</code></td><td>string</td><td><code>*</code></td><td>Origin check for postMessage input validation.</td></tr>
+          <tr><td><code>request-timeout-ms</code></td><td>number</td><td><code>30000</code></td><td>Per-call timeout floor is 100ms.</td></tr>
+        </table>
+      </div>
+    </article>
+
+    <article class="endpoint">
+      <header class="endpoint-header">
+        <span class="endpoint-path">Properties</span>
+      </header>
+      <div class="endpoint-body">
+        <table class="param-table">
+          <tr><th>Property</th><th>Maps to</th><th>Notes</th></tr>
+          <tr><td><code>loginLink</code></td><td><code>login-link</code></td><td>Set/remove source URL.</td></tr>
+          <tr><td><code>width</code></td><td><code>width</code></td><td>String values preserved.</td></tr>
+          <tr><td><code>height</code></td><td><code>height</code></td><td>String values preserved.</td></tr>
+          <tr><td><code>parentOrigin</code></td><td><code>parent-origin</code></td><td>Defaults to wildcard.</td></tr>
+          <tr><td><code>requestTimeoutMs</code></td><td><code>request-timeout-ms</code></td><td>Parsed as integer.</td></tr>
+        </table>
+      </div>
+    </article>
+
+    <article class="endpoint">
+      <header class="endpoint-header">
+        <span class="endpoint-path">Events</span>
+      </header>
+      <div class="endpoint-body">
+        <h4>Lifecycle and reconnect events</h4>
+        <table class="param-table">
+          <tr><th>Event</th><th>Detail payload</th><th>Description</th></tr>
+          <tr><td><code>ready</code></td><td><code>{ type }</code></td><td>Legacy handshake completed.</td></tr>
+          <tr><td><code>api-ready</code></td><td><code>{ methods: string[] }</code></td><td>Modern API handshake completed.</td></tr>
+          <tr><td><code>ready-timeout</code></td><td><code>{ timeoutMs, error }</code></td><td>Soft timeout while awaiting readiness.</td></tr>
+          <tr><td><code>iframe-retry</code></td><td><code>{ attempt, maxAttempts, delayMs }</code></td><td>Automatic iframe reload retry in progress.</td></tr>
+          <tr><td><code>connect-failed</code></td><td><code>{ reason, attempts, maxAttempts }</code></td><td>Reconnect attempts exhausted.</td></tr>
+        </table>
+
+        <h4>Runtime forwarded events</h4>
+        <table class="param-table">
+          <tr><th>Event</th><th>Detail payload (typical)</th><th>Description</th></tr>
+          <tr><td><code>tab-created</code></td><td><code>{ index, id, url }</code></td><td>Tab creation observed.</td></tr>
+          <tr><td><code>tab-closed</code></td><td><code>{ index, id }</code></td><td>Tab close observed.</td></tr>
+          <tr><td><code>tab-updated</code></td><td><code>{ id, url, title, faviconDataURI }</code></td><td>Tab metadata changed.</td></tr>
+          <tr><td><code>active-tab-changed</code></td><td><code>{ index, id }</code></td><td>Active tab changed.</td></tr>
+          <tr><td><code>did-start-loading</code></td><td><code>{ tabId, url }</code></td><td>Navigation started loading.</td></tr>
+          <tr><td><code>did-stop-loading</code></td><td><code>{ tabId, url }</code></td><td>Navigation stopped loading.</td></tr>
+          <tr><td><code>did-navigate</code></td><td><code>{ tabId, url }</code></td><td>Navigation committed.</td></tr>
+          <tr><td><code>policy-denied</code></td><td><code>{ url, reason }</code></td><td>Policy blocked requested action.</td></tr>
+          <tr><td><code>favicon-changed</code></td><td><code>{ ... }</code></td><td>Favicon metadata updated.</td></tr>
+        </table>
+      </div>
+    </article>
+
+    <article class="endpoint">
+      <header class="endpoint-header">
+        <span class="endpoint-path">Methods</span>
+      </header>
+      <div class="endpoint-body">
+        <h4>Lifecycle and generic dispatch</h4>
+        <table class="param-table">
+          <tr><th>Method</th><th>Description</th></tr>
+          <tr><td><code>whenReady({ timeoutMs })</code></td><td>Wait for handshake readiness.</td></tr>
+          <tr><td><code>listApiMethods(options?)</code></td><td>Return available remote methods.</td></tr>
+          <tr><td><code>callApi(method, ...args)</code></td><td>Generic method dispatcher.</td></tr>
+          <tr><td><code>refresh()</code></td><td>Hard reload iframe and reset transport state.</td></tr>
+          <tr><td><code>stopReconnectAttempts(reason?)</code></td><td>Stop retry loop and reject pending calls.</td></tr>
+        </table>
+
+        <h4>Tabs and navigation</h4>
+        <table class="param-table">
+          <tr><th>Method</th><th>Description</th></tr>
+          <tr><td><code>getTabs()</code>, <code>getTabCount()</code>, <code>getActiveTabIndex()</code></td><td>Tab inspection helpers.</td></tr>
+          <tr><td><code>createTab(url?)</code>, <code>createTabs(count, opts?)</code></td><td>Create one or many tabs.</td></tr>
+          <tr><td><code>closeTab(index?)</code>, <code>closeAllTabs(opts?)</code></td><td>Close tab(s). Index is positional.</td></tr>
+          <tr><td><code>switchToTab(index)</code></td><td>Switch active tab.</td></tr>
+          <tr><td><code>navigateTo(url, opts?)</code>, <code>navigateTab(index, url, opts?)</code></td><td>Navigate active or selected tab.</td></tr>
+          <tr><td><code>submitOmnibox(query, opts?)</code></td><td>Submit URL or search query.</td></tr>
+          <tr><td><code>reload()</code>, <code>goBack()</code>, <code>goForward()</code>, <code>stop()</code></td><td>Standard browser navigation controls.</td></tr>
+        </table>
+
+        <h4>Waiting, diagnostics, and automation</h4>
+        <table class="param-table">
+          <tr><th>Method</th><th>Description</th></tr>
+          <tr><td><code>waitForTabCount(count, opts?)</code>, <code>waitForTabUrl(index, opts?)</code></td><td>Polling helpers for tab convergence and URL matching.</td></tr>
+          <tr><td><code>getFavicons()</code>, <code>waitForNonDefaultFavicon(index, opts?)</code></td><td>Favicon metadata helpers.</td></tr>
+          <tr><td><code>getScreenMetrics()</code>, <code>getTransportDiagnostics()</code></td><td>Viewport/transport diagnostics.</td></tr>
+          <tr><td><code>waitForSelector(selector, opts?)</code>, <code>click(selector, opts?)</code>, <code>type(selector, text, opts?)</code>, <code>evaluate(expression, opts?)</code>, <code>waitForNavigation(opts?)</code></td><td>Automation method set exposed by BrowserBox runtime.</td></tr>
+        </table>
+      </div>
+    </article>
+
+    <article class="info-card" style="margin-top:1rem;">
+      <h3>Transport behavior</h3>
+      <p>The component probes modern RPC first (<code>bbx-api-call</code>). If unavailable, it falls back to legacy message types and emulates compatibility for core tab/navigation operations. Use <code>listApiMethods()</code> when you need capability-based branching.</p>
+    </article>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <ul class="footer-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/demo">Demo</a></li>
+      <li><a href="/pricing/">Pricing</a></li>
+      <li><a href="/terms/">Terms</a></li>
+      <li><a href="/privacy/">Privacy</a></li>
+      <li><a href="mailto:api@browserbox.io">api@browserbox.io</a></li>
+      <li><a href="mailto:sales@dosaygo.com">sales@dosaygo.com</a></li>
+    </ul>
+    <p class="copyright">&copy; 2024-2026 DOSAYGO Corporation. All rights reserved.</p>
+  </div>
+</footer>
+
+</body>
+</html>
